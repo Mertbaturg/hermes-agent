@@ -35,7 +35,7 @@ def test_dotenv_basename_has_no_suffix():
     assert Path("/home/u/app/.env.production").suffix == ".production"
 
 
-@pytest.mark.parametrize("basename", [".env", ".envrc"])
+@pytest.mark.parametrize("basename", [".env", ".envrc", ".env.bak-20261214T122529Z"])
 def test_project_env_gate_mirrors_read_guard(tmp_path, monkeypatch, basename):
     # Default single-user gateway = non-strict media delivery.
     monkeypatch.setattr("gateway.media_policy.media_delivery_strict", lambda: False)

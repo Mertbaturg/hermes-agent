@@ -518,6 +518,11 @@ _BLOCKED_PROJECT_ENV_BASENAMES: set[str] = {
     ".env", ".env.local", ".env.development", ".env.production", ".env.test", ".env.staging", ".envrc",
 }
 
+# Copies of a .env that Hermes writes itself, matched case-folded: post_update's ``.env.bak-<stamp>[.N]``
+# (any ``.env.bak*``, as the profile export treats them) and config_backups' ``.env.<reason>.<YYYYMMDD-HHMMSS>``
+# (the Docker image's ``backups/config/.env.pre-docker-migrate.<stamp>``). Same contents, same secrets.
+_ENV_COPY_RE = re.compile(r"\.env\.(?:bak.*|.+\.\d{8}-\d{6})", re.DOTALL)
+
 _DID_SUFFIX = (
     " (Defense-in-depth — not a security boundary; the terminal tool can still bypass.)"
 )
@@ -585,7 +590,7 @@ def is_blocked_device_path(path: str) -> bool:
 
 
 def is_project_env_basename(name: str) -> bool:
-    """True if ``name`` is a secret-bearing project env filename.
+    """True if ``name`` is a secret-bearing project env filename, or a copy of a ``.env`` Hermes writes.
 
     Shared by the read guard (:func:`get_read_block_error`, which blocks reading
     these anywhere on disk) and the media-delivery denylist
@@ -593,7 +598,8 @@ def is_project_env_basename(name: str) -> bool:
     exfil side can't drift from the read side. Case-insensitive basename match, by full Unicode case folding:
     ``.lower()`` keeps ``ſ``, which APFS folds to ``s``, so ``.env.ſtaging`` opens ``.env.staging``.
     """
-    return name.casefold() in _BLOCKED_PROJECT_ENV_BASENAMES
+    folded = name.casefold()
+    return folded in _BLOCKED_PROJECT_ENV_BASENAMES or _ENV_COPY_RE.fullmatch(folded) is not None
 
 
 def get_read_block_error(path: str) -> Optional[str]:
